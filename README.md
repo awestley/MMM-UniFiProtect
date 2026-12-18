@@ -136,6 +136,7 @@ Bootstrap requires authentication (cookies or API token, depending on UniFi OS v
 | `apiKey` | string | `""` | Unused with `unifi-protect` v5 (username/password only). Kept for config compatibility; ignored at connect time. |
 | `cameras` | array | `[]` | Entries may be a camera id string, `{ id, name?, streamUrl? }`, or `{ name, streamUrl? }` matched against Protect device names. |
 | `protectNativeLive` | boolean | `true` | Stream live fMP4 video directly from UniFi Protect via Media Source Extensions (MSE). When `true` and no `streamUrl` is configured for a camera, the tile shows a `<video>` element fed by the Protect livestream WebSocket. Set `false` to fall back to JPEG snapshots. |
+| `hiResSnapshots` | boolean | `false` | Try the Protect Integration API for higher-resolution JPEGs using the existing session. Applies to snapshot polling and doorbell bursts. Live streams are unchanged. |
 | `snapshotRefreshSeconds` | number | `2` | Interval to pull JPEG snapshots for cameras using snapshot mode (i.e. `protectNativeLive` is `false` or a `streamUrl` is set). Snapshot polling is skipped entirely for cameras using native live. Set `0` to disable snapshots. |
 | `showMotionEvents` | boolean | `true` | Emit UI toasts for motion (`motionDetected` events). |
 | `showRingEvents` | boolean | `true` | Emit toasts for doorbell rings (`doorbellRing`). |
@@ -161,6 +162,12 @@ Bootstrap requires authentication (cookies or API token, depending on UniFi OS v
 | `doorbellRingDebounceMs` | number | *(unset)* | If set, used **only** for `ring` debouncing instead of `eventDebounceMs` (e.g. longer gap to absorb double-presses while still allowing a later ring). |
 
 The helper debounces using a key `type:cameraId:object`. For `ring` events, the debounce interval is `doorbellRingDebounceMs` when that option is a number; otherwise `eventDebounceMs`.
+
+### Higher-resolution snapshots
+
+Set `hiResSnapshots: true` in the module configuration to try the Integration API before the standard camera snapshot. For snapshot-only tiles, also set `protectNativeLive: false`. No additional credentials are required. The available resolution depends on the controller and camera. Larger JPEGs use more bandwidth and take longer to decode. Increase `snapshotRefreshSeconds` if refreshes fall behind.
+
+If the request fails, times out after four seconds, or returns a response without JPEG markers, the module immediately tries the standard snapshot method. It waits one minute before trying the Integration API again for that camera. Set `hiResSnapshots: false` to use only the standard method.
 
 ### Environment variables (Docker / Compose)
 
