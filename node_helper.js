@@ -9,7 +9,7 @@ const NodeHelper = require("node_helper")
 const { typedEventsToUi } = require("./helpers/typed-event-ui")
 const { shouldEmit } = require("./helpers/debounce")
 const { debounceMsForEvent } = require("./helpers/event-debounce")
-const { jpegToDataUrl } = require("./helpers/snapshot")
+const { createSnapshotReader, jpegToDataUrl } = require("./helpers/snapshot")
 const { createModuleLogger, resolveLogFilePath } = require("./helpers/module-logger")
 const { subscribeProtectHttpTrace } = require("./helpers/protect-http-trace")
 const {
@@ -479,6 +479,7 @@ function connectProgress(moduleLog, message, detail) {
 module.exports = NodeHelper.create({
   start() {
     this.api = null
+    this.readSnapshot = null
     this.moduleLog = createModuleLogger({ consoleEnabled: false, filePath: "" })
     this.snapshotTimers = []
     this.wsAttached = false
@@ -508,6 +509,7 @@ module.exports = NodeHelper.create({
     this.stopHttpTrace()
     const api = this.api
     this.api = null
+    this.readSnapshot = null
     void disposeProtectClient(api)
   },
 
@@ -781,6 +783,7 @@ module.exports = NodeHelper.create({
     this.stopHttpTrace()
     await disposeProtectClient(this.api)
     this.api = null
+    this.readSnapshot = null
     this.debounceMap = new Map()
 
     this.moduleLog.debug("connecting", host)
@@ -858,6 +861,7 @@ module.exports = NodeHelper.create({
     this._connectBackoffKey = null
     this._connectNotBefore = 0
 
+    this.readSnapshot = createSnapshotReader(this.api, cfg)
     const resolved = this.resolveCameras(cfg.cameras, this.api.cameras ?? [])
     const valid = resolved.filter(c => c.id)
     if (resolved.length > 0 && valid.length === 0) {
@@ -1152,8 +1156,9 @@ module.exports = NodeHelper.create({
       if (!device) {
         return
       }
-      const raw = await device.snapshot()
-      if (!raw) {
+      const read = this.readSnapshot
+      const raw = await read(device, cameraId)
+      if (!raw || read !== this.readSnapshot) {
         return
       }
       const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw)
