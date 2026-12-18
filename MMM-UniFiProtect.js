@@ -406,6 +406,7 @@ Module.register("MMM-UniFiProtect", {
     compactMode: false,
     doorbellToastDurationMs: 20000,
     doorbellOverlay: true,
+    smoothDoorbellSnapshots: true,
     doorbellOverlayDurationMs: 14000,
     doorbellHighlightSeconds: 12,
     doorbellSound: "",
@@ -464,6 +465,7 @@ Module.register("MMM-UniFiProtect", {
   },
 
   suspend() {
+    this._overlayFrame = null
     if (this.toastSweepTimer) {
       clearInterval(this.toastSweepTimer)
       this.toastSweepTimer = null
@@ -489,6 +491,7 @@ Module.register("MMM-UniFiProtect", {
       if (this.doorbellOverlayUntil > 0 && now >= this.doorbellOverlayUntil) {
         this.doorbellOverlayUntil = 0
         this.doorbellOverlayCameraId = ""
+        this._overlayFrame = null
         dirty = true
       }
       if (this._nextHighlightExpiry > 0 && now >= this._nextHighlightExpiry) {
@@ -698,6 +701,48 @@ Module.register("MMM-UniFiProtect", {
     return ""
   },
 
+  // Keep the last visible frame in the rebuilt DOM until its replacement is ready.
+  overlaySnapshot(cameraId, label, url) {
+    const frame = this._overlayFrame
+    const smooth = this.config.smoothDoorbellSnapshots !== false
+    if (smooth && frame && frame.cameraId === cameraId) {
+      frame.image.alt = label
+      if (frame.url === url) {
+        frame.pending = null
+        return frame.image
+      }
+      if (frame.pending && frame.pending.src === url) {
+        return frame.image
+      }
+    }
+
+    const image = document.createElement("img")
+    image.className = "mmm-unifiprotect-doorbell-overlay-image"
+    image.alt = label
+    image.src = url
+    if (!smooth || !frame || frame.cameraId !== cameraId || typeof image.decode !== "function") {
+      this._overlayFrame = smooth ? { cameraId, image, url, pending: null } : null
+      return image
+    }
+
+    frame.pending = image
+    image.decode().then(() => {
+      // Another snapshot, camera switch or dismissal can supersede this decode.
+      if (this._overlayFrame === frame && frame.pending === image) {
+        image.alt = frame.image.alt
+        frame.image.replaceWith(image)
+        frame.image = image
+        frame.url = url
+        frame.pending = null
+      }
+    }, () => {
+      if (frame.pending === image) {
+        frame.pending = null
+      }
+    })
+    return frame.image
+  },
+
   getDom() {
     // Soft-teardown cameras that will continue as native live (preserves codec + init segment for
     // immediate re-attach after MagicMirror installs the new DOM, no RESYNC needed).
@@ -729,6 +774,7 @@ Module.register("MMM-UniFiProtect", {
     }
 
     if (!this.statusOk && this.statusError) {
+      this._overlayFrame = null
       const err = document.createElement("div")
       err.className = "mmm-unifiprotect-error"
       err.textContent = this.statusError
@@ -874,6 +920,7 @@ Module.register("MMM-UniFiProtect", {
           : (typeof mapHitOv === "string" && mapHitOv.trim().length > 0 ? mapHitOv : ""))
       const snapUrl = this.snapshots[this.doorbellOverlayCameraId]
       if (streamUrlOv) {
+        this._overlayFrame = null
         const frame = document.createElement("iframe")
         frame.className = "mmm-unifiprotect-doorbell-overlay-stream"
         frame.setAttribute("sandbox", STREAM_IFRAME_SANDBOX)
@@ -882,14 +929,14 @@ Module.register("MMM-UniFiProtect", {
         frame.src = streamUrlOv
         inner.appendChild(frame)
       } else if (snapUrl) {
-        const oimg = document.createElement("img")
-        oimg.className = "mmm-unifiprotect-doorbell-overlay-image"
-        oimg.src = snapUrl
-        oimg.alt = camLabel
-        inner.appendChild(oimg)
+        inner.appendChild(this.overlaySnapshot(this.doorbellOverlayCameraId, camLabel, snapUrl))
+      } else {
+        this._overlayFrame = null
       }
       ov.appendChild(inner)
       root.appendChild(ov)
+    } else {
+      this._overlayFrame = null
     }
 
     return root
