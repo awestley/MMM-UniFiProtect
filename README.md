@@ -153,12 +153,27 @@ Bootstrap requires authentication (cookies or API token, depending on UniFi OS v
 | `title` | string | `""` | Optional static header. When empty and there is **one** camera, the header shows that camera’s name (no default “UniFi Protect”). With **multiple** cameras, leave empty to omit the header and use per-tile labels only. |
 | `compactMode` | boolean | `false` | Smaller snapshot and iframe sizes. |
 | `doorbellToastDurationMs` | number | `20000` | How long doorbell toasts stay visible (longer than `eventToastDurationMs`). |
-| `doorbellOverlay` | boolean | `true` | Full-viewport overlay with “Doorbell” title, camera name, and latest snapshot for that camera. |
-| `doorbellOverlayDurationMs` | number | `14000` | How long the overlay stays before auto-dismiss. |
+| `doorbellOverlay` | boolean | `true` | Enable full-screen overlays for configured cameras. Rings trigger them by default. Set to `false` to disable all overlays. |
+| `doorbellOverlayDurationMs` | number | `14000` | How long a ring overlay stays visible. |
+| `overlayOnMotion` | boolean | `false` | Show a Motion overlay for motion events. Requires `showMotionEvents`. |
+| `overlayOnSmart` | boolean | `false` | Show an AI overlay with the detected object type. Requires `showSmartEvents`. |
+| `motionOverlayDurationMs` | number | `20000` | Duration in milliseconds for motion and smart detections. Each eligible event restarts the timer. |
 | `doorbellHighlightSeconds` | number | `12` | Duration the matching camera tile shows a highlight outline after a ring. |
 | `doorbellSound` | string | `""` | Relative path under this module to a sound file (e.g. `"assets/doorbell.mp3"`). Empty disables chime. Uses MagicMirror’s `file()` URL. **Autoplay:** some browsers block audio until the user has interacted with the page; if the chime is silent, tap the mirror UI once or try another client. |
 | `doorbellSnapshotBurst` | boolean | `true` | When a ring event is emitted, immediately fetch one snapshot for that camera (in addition to the normal interval). |
 | `doorbellRingDebounceMs` | number | *(unset)* | If set, used **only** for `ring` debouncing instead of `eventDebounceMs` (e.g. longer gap to absorb double-presses while still allowing a later ring). |
+
+For example, add these settings to the module configuration to show smart detections for 10 seconds and leave ordinary motion as a notification only.
+
+```js
+{
+  overlayOnSmart: true,
+  overlayOnMotion: false,
+  motionOverlayDurationMs: 10000,
+}
+```
+
+A ring takes priority over motion and smart detections until its overlay expires. Otherwise the most recent eligible event selects the camera. Only cameras in the module’s current camera list can open an overlay. Other cameras can still send notifications. Sound, tile highlights and snapshot bursts remain ring-only.
 
 The helper debounces using a key `type:cameraId:object`. For `ring` events, the debounce interval is `doorbellRingDebounceMs` when that option is a number; otherwise `eventDebounceMs`.
 
