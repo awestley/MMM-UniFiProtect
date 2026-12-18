@@ -410,6 +410,9 @@ Module.register("MMM-UniFiProtect", {
     doorbellHighlightSeconds: 12,
     doorbellSound: "",
     doorbellSnapshotBurst: true,
+    overlayOnMotion: false,
+    overlayOnSmart: false,
+    motionOverlayDurationMs: 20000,
     /** When true, log explicit stream-vs-snapshot decisions (no credentials). */
     streamDiagnostics: false,
     /**
@@ -428,6 +431,8 @@ Module.register("MMM-UniFiProtect", {
     this._flushScheduled = false
     this.doorbellOverlayUntil = 0
     this.doorbellOverlayCameraId = ""
+    this.overlayTitle = ""
+    this.overlayIsRing = false
     this.doorbellHighlightUntil = Object.create(null)
     /** @type {number} next wall-clock ms when a highlight expires (0 = none) */
     this._nextHighlightExpiry = 0
@@ -489,6 +494,8 @@ Module.register("MMM-UniFiProtect", {
       if (this.doorbellOverlayUntil > 0 && now >= this.doorbellOverlayUntil) {
         this.doorbellOverlayUntil = 0
         this.doorbellOverlayCameraId = ""
+        this.overlayTitle = ""
+        this.overlayIsRing = false
         dirty = true
       }
       if (this._nextHighlightExpiry > 0 && now >= this._nextHighlightExpiry) {
@@ -858,7 +865,7 @@ Module.register("MMM-UniFiProtect", {
       inner.className = "mmm-unifiprotect-doorbell-overlay-inner"
       const head = document.createElement("div")
       head.className = "mmm-unifiprotect-doorbell-overlay-title"
-      head.textContent = "Doorbell"
+      head.textContent = this.overlayTitle
       inner.appendChild(head)
       const sub = document.createElement("div")
       sub.className = "mmm-unifiprotect-doorbell-overlay-sub"
@@ -930,6 +937,12 @@ Module.register("MMM-UniFiProtect", {
     }
     if (notification === "UNIFIPROTECT_CAMERAS") {
       this.cameras = Array.isArray(payload.cameras) ? payload.cameras : []
+      if (this.doorbellOverlayCameraId && !this.cameras.some(c => c.id === this.doorbellOverlayCameraId)) {
+        this.doorbellOverlayUntil = 0
+        this.doorbellOverlayCameraId = ""
+        this.overlayTitle = ""
+        this.overlayIsRing = false
+      }
       this.dbg("cameras configured", this.cameras.length)
       if (this.config.streamDiagnostics === true) {
         const map = this.config.streamUrlByCameraId && typeof this.config.streamUrlByCameraId === "object"
@@ -1035,16 +1048,24 @@ Module.register("MMM-UniFiProtect", {
     const variant = isRing ? "doorbell" : "default"
     const useMmAlert = this.config.useMagicMirrorAlerts !== false
 
+    const now = Date.now()
+    const optedIn = (ev.type === "motion" && this.config.overlayOnMotion === true)
+      || (ev.type === "smart" && this.config.overlayOnSmart === true)
+    const ringing = this.doorbellOverlayUntil > now && this.overlayIsRing
+    const showOverlay = this.config.doorbellOverlay !== false && !!ev.cameraId && !!cam
+      && (isRing || (optedIn && !ringing))
+    if (showOverlay) {
+      const duration = isRing ? this.config.doorbellOverlayDurationMs : this.config.motionOverlayDurationMs
+      const fallback = isRing ? 14000 : 20000
+      this.doorbellOverlayUntil = now + (Number.isFinite(duration) && duration >= 0 ? duration : fallback)
+      this.doorbellOverlayCameraId = ev.cameraId
+      this.overlayTitle = t
+      this.overlayIsRing = isRing
+    }
+
     if (isRing) {
       this.dbg("doorbell ui", camLabel || ev.cameraId)
       this.playDoorbellSound()
-      if (this.config.doorbellOverlay !== false && ev.cameraId) {
-        const od = typeof this.config.doorbellOverlayDurationMs === "number"
-          ? this.config.doorbellOverlayDurationMs
-          : 14000
-        this.doorbellOverlayUntil = Date.now() + od
-        this.doorbellOverlayCameraId = ev.cameraId
-      }
       const sec = typeof this.config.doorbellHighlightSeconds === "number"
         ? this.config.doorbellHighlightSeconds
         : 12
@@ -1073,7 +1094,7 @@ Module.register("MMM-UniFiProtect", {
       }
     }
 
-    if (!useMmAlert || isRing) {
+    if (!useMmAlert || isRing || showOverlay) {
       this.scheduleUpdateDom()
     }
   },
