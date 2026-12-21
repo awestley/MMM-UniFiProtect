@@ -154,6 +154,7 @@ Bootstrap requires authentication (cookies or API token, depending on UniFi OS v
 | `compactMode` | boolean | `false` | Smaller snapshot and iframe sizes. |
 | `doorbellToastDurationMs` | number | `20000` | How long doorbell toasts stay visible (longer than `eventToastDurationMs`). |
 | `doorbellOverlay` | boolean | `true` | Full-viewport overlay with “Doorbell” title, camera name, and latest snapshot for that camera. |
+| `smoothDoorbellSnapshots` | boolean | `true` | Keep the previous doorbell snapshot visible while the next image decodes to reduce flicker on slower devices. If decoding fails, the last frame stays visible until a new frame succeeds or the overlay closes. Set to `false` for immediate replacement. Only affects snapshot overlays, leaving camera tiles and live streams unchanged. |
 | `doorbellOverlayDurationMs` | number | `14000` | How long the overlay stays before auto-dismiss. |
 | `doorbellHighlightSeconds` | number | `12` | Duration the matching camera tile shows a highlight outline after a ring. |
 | `doorbellSound` | string | `""` | Relative path under this module to a sound file (e.g. `"assets/doorbell.mp3"`). Empty disables chime. Uses MagicMirror’s `file()` URL. **Autoplay:** some browsers block audio until the user has interacted with the page; if the chime is silent, tap the mirror UI once or try another client. |
