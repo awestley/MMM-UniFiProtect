@@ -1,0 +1,25 @@
+name: Release source
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  # Required by the main ruleset. Keep the name "release-source".
+  release-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Allow only dev into main
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] && [ "$HEAD_REF" = dev ]; then
+            exit 0
+          fi
+          echo "::error::main only accepts pull requests from dev. Change this pull request's base branch to dev."
+          exit 1
