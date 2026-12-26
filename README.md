@@ -297,6 +297,8 @@ If you run [go2rtc](https://github.com/AlexxIT/go2rtc) or another player on your
 
 ## Development
 
+Pull requests go to `dev`, not `main`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 From the module directory:
 
 ```bash
